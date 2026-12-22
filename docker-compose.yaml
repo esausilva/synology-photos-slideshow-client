@@ -1,5 +1,5 @@
 services:
-  sweetnotes.fe:
+  synology.photos.slideshow.client:
     image: esausilva/synology.photos.slideshow.client:latest
     container_name: Synology.Photos.Slideshow.Client
     build:

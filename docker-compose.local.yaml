@@ -1,5 +1,5 @@
 services:
-  sweetnotes.fe:
+  synology.photos.slideshow.client:
     image: esausilva/synology.photos.slideshow.client:local
     environment:
       - SERVER__API_BASE_URL=http://host.docker.internal:5097
