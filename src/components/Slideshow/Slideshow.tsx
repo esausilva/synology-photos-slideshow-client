@@ -17,29 +17,21 @@ export function Slideshow({
   random = false,
   displayOverlay = true,
 }: SlideshowProps) {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [slideIndex, setSlideIndex] = useState(0);
   const [localSlides, setLocalSlides] = useState<Slide[]>([]);
+  const slideCount = localSlides.length;
+  const currentIndex = slideIndex % (slideCount || 1);
 
   const nextSlide = useCallback(() => {
-    if (random) {
-      let nextIndex = getRandomNumber(localSlides.length);
+    if (slideCount < 2) return;
 
-      // Ensure we don't get the same slide if there's more than one
-      if (localSlides.length > 1 && nextIndex === currentIndex) {
-        nextIndex = (nextIndex + 1) % localSlides.length;
-      }
-
-      setCurrentIndex(nextIndex);
-    } else {
-      setCurrentIndex((prevIndex) => (prevIndex + 1) % localSlides.length);
-    }
-  }, [localSlides.length, random, currentIndex]);
+    const offset = random ? 1 + getRandomNumber(slideCount - 1) : 1;
+    setSlideIndex((currentIndex + offset) % slideCount);
+  }, [currentIndex, random, slideCount]);
 
   const prevSlide = useCallback(() => {
-    setCurrentIndex(
-      (prevIndex) => (prevIndex - 1 + localSlides.length) % localSlides.length,
-    );
-  }, [localSlides.length]);
+    setSlideIndex((index) => (index - 1 + slideCount) % slideCount);
+  }, [slideCount]);
 
   const deleteSlide = (): void => {
     const newSlides = localSlides.filter((s) => s.url !== currentSlide.url);
@@ -47,19 +39,23 @@ export function Slideshow({
   };
 
   useEffect(() => {
+    if (slideCount < 2) return;
+
     const interval = setInterval(nextSlide, intervalInMs);
     return () => clearInterval(interval);
-  }, [nextSlide, intervalInMs]);
+  }, [nextSlide, intervalInMs, slideCount]);
 
   useEffect(() => {
-    if (random) setCurrentIndex(getRandomNumber(localSlides.length));
-  }, [localSlides.length, random]);
+    if (random && slideCount > 0) {
+      setSlideIndex(getRandomNumber(slideCount));
+    }
+  }, [random, slideCount]);
 
   useEffect(() => {
     setLocalSlides(slides);
   }, [slides]);
 
-  if (!localSlides || localSlides.length === 0) {
+  if (slideCount === 0) {
     return null;
   }
 
@@ -109,25 +105,22 @@ export function Slideshow({
   );
 }
 
-const getRandomNumber = (max: number): number => {
-  if (!Number.isInteger(max) || max < 1) {
-    throw new Error('"max" must be an integer ≥ 1');
+function getRandomNumber(maxExclusive: number): number {
+  const uint32Range = 2 ** 32;
+  if (
+    !Number.isInteger(maxExclusive) ||
+    maxExclusive < 1 ||
+    maxExclusive > uint32Range
+  ) {
+    throw new RangeError('maxExclusive must be an integer from 1 through 2^32');
   }
 
-  const range = max; // we want [1, max]
-  const maxUint32 = 0xffffffff; // 2^32 - 1
-  const limit = maxUint32 - (maxUint32 % range); // rejection limit
+  // Discard the incomplete final group so each possible remainder is equally likely.
+  const limit = uint32Range - (uint32Range % maxExclusive);
+  const values = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(values);
+  } while (values[0] >= limit);
 
-  const buf = new Uint32Array(1);
-
-  while (true) {
-    crypto.getRandomValues(buf);
-    const r = buf[0];
-
-    // only use values in [0, limit), reject the rest
-    if (r < limit) {
-      // map to [0, range-1], then +1 → [1, range]
-      return (r % range) + 1;
-    }
-  }
-};
+  return values[0] % maxExclusive;
+}
