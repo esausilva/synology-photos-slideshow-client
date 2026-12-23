@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
 import { showErrorToast } from '~/components/Toast/ErrorToast';
-import { API_DELETE_PHOTOS, API_TOGGLE_FAVORITE } from '~/constants/routes';
+import { API_TOGGLE_FAVORITE } from '~/constants/routes';
 import { httpPostJson } from '~/utils/http';
+import {
+  deletePhotos,
+  extractPhotoFileName,
+  extractPhotoPath,
+} from '~/utils/photos';
 import { FAVORITES_FOLDER, THUMBNAIL_POSTFIX } from './constants';
 import styles from './GalleryGrid.module.css';
 import { GalleryItem } from './GalleryItem';
@@ -68,7 +73,7 @@ export function GalleryGrid({
   };
 
   const handleThumbnailClick = (thumbnailUrl: string): void => {
-    const fullSizeUrl = toFullSizeUrl(thumbnailUrl);
+    const fullSizeUrl = removeThumbnailSuffix(thumbnailUrl);
     setModalImageUrl(fullSizeUrl);
   };
 
@@ -86,7 +91,7 @@ export function GalleryGrid({
       const response = await httpPostJson(
         `${apiBaseUrl}${API_TOGGLE_FAVORITE}`,
         {
-          fileName: toFullSizeName(extractFileName(thumbnailUrl)),
+          fileName: removeThumbnailSuffix(extractPhotoFileName(thumbnailUrl)),
           isFavorite: targetIsFavorite,
           signalRConnectionId,
         },
@@ -129,35 +134,44 @@ export function GalleryGrid({
   };
 
   const handleDelete = async (): Promise<void> => {
-    if (selectedThumbnails.size === 0) return;
-
-    const photoNames = [...selectedThumbnails].map((thumbnailUrl) => {
-      const thumbnailName = extractFileName(thumbnailUrl);
-      return toFullSizeName(thumbnailName);
-    });
+    if (selectedThumbnails.size === 0 || isDeleting) return;
 
     setIsDeleting(true);
 
     try {
-      const response = await httpPostJson(`${apiBaseUrl}${API_DELETE_PHOTOS}`, {
-        photoNames,
+      const selectedPhotos = [...selectedThumbnails].map((url) => ({
+        url,
+        path: removeThumbnailSuffix(extractPhotoPath(url, apiBaseUrl)),
+      }));
+      const unmatchedPhotos = await deletePhotos(
+        apiBaseUrl,
+        selectedPhotos.map(({ path }) => path),
         signalRConnectionId,
-      });
+      );
+      const deletedThumbnails = new Set(
+        selectedPhotos
+          .filter(({ path }) => !unmatchedPhotos.has(path))
+          .map(({ url }) => url),
+      );
 
-      if (response.status >= 500) {
-        showErrorToast('Failed to delete selected photos.');
-        console.error(`API Error (${response.status}): ${response.statusText}`);
-        return;
+      if (deletedThumbnails.size > 0) {
+        toast.success(
+          `${deletedThumbnails.size} photo${deletedThumbnails.size === 1 ? '' : 's'} deleted.`,
+        );
+        setLocalThumbnails((prev) =>
+          prev.filter((url) => !deletedThumbnails.has(url)),
+        );
+        setSelectedThumbnails(
+          (prev) =>
+            new Set([...prev].filter((url) => !deletedThumbnails.has(url))),
+        );
       }
 
-      toast.success(
-        `${selectedThumbnails.size} photo${selectedThumbnails.size > 1 ? 's' : ''} deleted.`,
-      );
-
-      setLocalThumbnails((prev) =>
-        prev.filter((url) => !selectedThumbnails.has(url)),
-      );
-      clearSelection();
+      if (unmatchedPhotos.size > 0) {
+        showErrorToast(
+          `${unmatchedPhotos.size} photo${unmatchedPhotos.size === 1 ? '' : 's'} could not be deleted.`,
+        );
+      }
     } catch (error) {
       showErrorToast('Failed to delete photos.');
       console.error('Error deleting photos:', error);
@@ -238,12 +252,11 @@ export function GalleryGrid({
   );
 }
 
-function toFullSizeUrl(thumbnailUrl: string): string {
-  return thumbnailUrl.replace(`${THUMBNAIL_POSTFIX}.webp`, '.webp');
-}
-
-function toFullSizeName(thumbnailName: string): string {
-  return thumbnailName.replace(`${THUMBNAIL_POSTFIX}.webp`, '.webp');
+function removeThumbnailSuffix(thumbnail: string): string {
+  const suffix = `${THUMBNAIL_POSTFIX}.webp`;
+  return thumbnail.endsWith(suffix)
+    ? `${thumbnail.slice(0, -suffix.length)}.webp`
+    : thumbnail;
 }
 
 function toThumbnailName(fileName: string): string {
@@ -266,16 +279,6 @@ function toMovedThumbnailUrl(
     : directory;
 
   return isFavorite
-    ? `${baseDirectory}/${FAVORITES_FOLDER}/${newFileName}`
-    : `${baseDirectory}/${newFileName}`;
-}
-
-function extractFileName(url: string): string {
-  try {
-    const urlObj = new URL(url);
-    const segments = urlObj.pathname.split('/').filter(Boolean);
-    return segments.at(-1) ?? '';
-  } catch {
-    return url.split('/').pop() ?? '';
-  }
+    ? `${baseDirectory}/${FAVORITES_FOLDER}/${encodeURIComponent(newFileName)}`
+    : `${baseDirectory}/${encodeURIComponent(newFileName)}`;
 }

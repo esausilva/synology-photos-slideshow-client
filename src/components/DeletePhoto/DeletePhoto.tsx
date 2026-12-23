@@ -1,9 +1,8 @@
 import { toast } from 'react-toastify';
 import { IconTrash } from '~/components/icons/IconTrash';
 import { showErrorToast } from '~/components/Toast/ErrorToast';
-import { API_DELETE_PHOTOS } from '~/constants/routes';
 import { useSlideshowMetadata } from '~/contexts/SlideshowMetadataContext';
-import { httpPostJson } from '~/utils/http';
+import { deletePhotos, extractPhotoPath } from '~/utils/photos';
 import styles from './DeletePhoto.module.css';
 
 interface DeletePhotoProps {
@@ -15,18 +14,15 @@ export function DeletePhoto({ slide, deleteSlide }: DeletePhotoProps) {
   const { apiBaseUrl, signalRConnectionId } = useSlideshowMetadata();
 
   const handleClick = async (): Promise<void> => {
-    const photoName = extractPhotoName(slide) ?? 'no-photo.jpg';
-
     try {
-      const response = await httpPostJson(`${apiBaseUrl}${API_DELETE_PHOTOS}`, {
-        photoNames: [photoName],
-        signalRConnectionId: signalRConnectionId,
-      });
-
-      if (response.status >= 500) {
-        showErrorToast('Failed to delete photo.');
-        console.error(`API Error (${response.status}): ${response.statusText}`);
-        return;
+      const photoPath = extractPhotoPath(slide, apiBaseUrl);
+      const unmatchedPhotos = await deletePhotos(
+        apiBaseUrl,
+        [photoPath],
+        signalRConnectionId,
+      );
+      if (unmatchedPhotos.has(photoPath)) {
+        throw new Error('The API did not delete the requested photo.');
       }
 
       toast.success('Photo deleted successfully.');
@@ -43,13 +39,3 @@ export function DeletePhoto({ slide, deleteSlide }: DeletePhotoProps) {
     </button>
   );
 }
-
-const extractPhotoName = (slideUrl: string): string | null => {
-  try {
-    const url = new URL(slideUrl);
-    const segments = url.pathname.split('/').filter(Boolean);
-    return segments.at(-1) ?? null;
-  } catch {
-    return slideUrl.split('/').pop() ?? null;
-  }
-};

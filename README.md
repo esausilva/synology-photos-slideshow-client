@@ -50,7 +50,7 @@ API's endpoints:
 - [Get Photo URLs](https://github.com/esausilva/synology-photos-slideshow-api#get-photo-slides): This endpoint returns a collection of slides with the following properties: relativeUrl, dateTaken, googleMapsLink, and location.
 - [Get Thumbnails](https://github.com/esausilva/synology-photos-slideshow-api#get-thumbnails): This endpoint returns a list of relative URLs for thumbnail images used in the Gallery page.
 - [Download Photos](https://github.com/esausilva/synology-photos-slideshow-api#download-photos): This endpoint randomly selects, downloads, and converts the downloaded photos to WebP format.
-- [Bulk Delete Photos](https://github.com/esausilva/synology-photos-slideshow-api#bulk-delete-photos): This endpoint deletes photos from the slideshow folder and accepts the list of photo names to delete.
+- The bulk delete endpoint accepts `photoPaths`, a list of case-sensitive paths relative to the slideshow folder. [Bulk Delete Photos](https://github.com/esausilva/synology-photos-slideshow-api#bulk-delete-photos)
 - [Toggle Favorite](https://github.com/esausilva/synology-photos-slideshow-api#toggle-favorite): This endpoint moves a photo and its thumbnail into or out of the protected favorites' folder.
 
 The app also connects to a SignalR Hub at `/hubs/slideshow` to receive real-time updates:

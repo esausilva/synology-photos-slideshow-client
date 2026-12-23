@@ -34,8 +34,9 @@ export function Slideshow({
   }, [slideCount]);
 
   const deleteSlide = (): void => {
-    const newSlides = localSlides.filter((s) => s.url !== currentSlide.url);
-    setLocalSlides(newSlides);
+    setLocalSlides((slides) =>
+      slides.filter((slide) => slide.url !== currentSlide.url),
+    );
   };
 
   useEffect(() => {

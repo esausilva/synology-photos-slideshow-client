@@ -13,6 +13,10 @@ interface SlideFromApi extends Slide {
   relativeUrl: string;
 }
 
+function encodePhotoPath(path: string): string {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
 const getSlides = createServerFn({
   method: 'GET',
 }).handler(async (): Promise<Slide[]> => {
@@ -28,7 +32,7 @@ const getSlides = createServerFn({
 
   return slides.map(
     (slide: SlideFromApi): Slide => ({
-      url: `${process.env.CLIENT__API_BASE_URL}${slide.relativeUrl}`,
+      url: `${process.env.CLIENT__API_BASE_URL}${encodePhotoPath(slide.relativeUrl)}`,
       dateTaken: new Date(slide.dateTaken),
       googleMapsLink: slide.googleMapsLink,
       location: slide.location,
@@ -51,7 +55,7 @@ const getThumbnails = createServerFn({
 
   return relativeUrls.map(
     (relativeUrl: string) =>
-      `${process.env.CLIENT__API_BASE_URL}${relativeUrl}`,
+      `${process.env.CLIENT__API_BASE_URL}${encodePhotoPath(relativeUrl)}`,
   );
 });
 
